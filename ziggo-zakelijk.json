@@ -1,0 +1,69 @@
+{
+  "$schema": "https://raw.githubusercontent.com/invoiceradar/plugins/main/schema.json",
+  "id": "ziggo-zakelijk",
+  "name": "Ziggo Zakelijk",
+  "description": "",
+  "homepage": "https://www.ziggo.nl",
+  "configSchema": {},
+  "checkAuth": [
+    {
+      "action": "navigate",
+      "url": "https://www.ziggo.nl/mijn-ziggo"
+    },
+    {
+      "action": "checkURL",
+      "url": "https://www.ziggo.nl/mijn-ziggo**"
+    }
+  ],
+  "startAuth": [
+    {
+      "action": "navigate",
+      "url": "https://www.ziggo.nl/mijn-ziggo/inloggen"
+    },
+    {
+      "action": "waitForURL",
+      "url": "https://www.ziggo.nl/mijn-ziggo**",
+      "timeout": 120000
+    }
+  ],
+  "getDocuments": [
+    {
+      "action": "navigate",
+      "url": "https://www.ziggo.nl/mijn-ziggo/facturen/overzicht"
+    },
+    {
+      "action": "waitForElement",
+      "selector": "[invoicestatus]",
+      "timeout": 15000
+    },
+    {
+      "action": "runJs",
+      "script": "document.querySelectorAll('[invoicestatus]').forEach(el => { const dateSpan = document.createElement('span'); dateSpan.className = '__ir_date'; dateSpan.style.display = 'none'; dateSpan.textContent = el.getAttribute('duedate'); el.appendChild(dateSpan); const href = el.querySelector('[data-testid=\"invoice-detail-cta\"]')?.getAttribute('href') || ''; const idSpan = document.createElement('span'); idSpan.className = '__ir_id'; idSpan.style.display = 'none'; idSpan.textContent = (href.match(/\\/facturen\\/(\\d+)\\//) || [])[1] || ''; el.appendChild(idSpan); });"
+    },
+    {
+      "action": "extractAll",
+      "selector": "[invoicestatus]",
+      "variable": "invoice",
+      "fields": {
+        "id": ".__ir_id",
+        "date": ".__ir_date",
+        "total": "[data-testid='price-amount']"
+      },
+      "forEach": [
+        {
+          "action": "click",
+          "selector": "[data-testid='invoice-download-available']"
+        },
+        {
+          "action": "waitForPdfDownload",
+          "timeout": 15000,
+          "document": {
+            "id": "{{invoice.id}}",
+            "date": "{{invoice.date}}",
+            "total": "{{invoice.total}}"
+          }
+        }
+      ]
+    }
+  ]
+}
